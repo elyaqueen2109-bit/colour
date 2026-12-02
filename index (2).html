@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧩 Конструктор раскрасок</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    background: linear-gradient(145deg, #eef4fb 0%, #e3ecf7 100%);
+    min-height: 100vh; padding: 20px;
+  }
+  .layout { display: flex; gap: 20px; max-width: 1400px; margin: 0 auto; align-items: flex-start; flex-wrap: wrap; }
+  .panel {
+    background: #fff; border-radius: 24px; padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08); flex: 1 1 380px; min-width: 320px;
+  }
+  .panel h2 { font-size: 1.1rem; margin-bottom: 14px; color: #223; }
+  .panel h3 { font-size: .95rem; margin: 16px 0 8px; color: #445; }
+  label { display: block; font-size: .85rem; font-weight: 600; color: #556; margin-bottom: 4px; }
+  input[type="file"], textarea, select, input[type="text"] {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #d5dee9; border-radius: 12px;
+    font-size: .9rem; font-family: inherit; margin-bottom: 10px; background: #fafcff;
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  button {
+    border: none; padding: 10px 16px; border-radius: 12px; font-weight: 600;
+    cursor: pointer; font-size: .9rem; transition: .15s; margin: 4px 4px 4px 0;
+  }
+  button:active { transform: scale(.97); }
+  .btn-primary { background: #3182ce; color: #fff; }
+  .btn-green { background: #38a169; color: #fff; }
+  .btn-purple { background: #805ad5; color: #fff; }
+  .btn-gray { background: #e2e8f0; color: #2d3748; }
+  .btn-red { background: #e53e3e; color: #fff; }
+
+  .preview-wrap {
+    flex: 1 1 560px; background: #fff; border-radius: 24px; padding: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08); position: relative; overflow: hidden;
+    min-height: 520px; display: flex; flex-direction: column;
+  }
+  #previewStage {
+    position: relative; flex: 1; border-radius: 16px; overflow: hidden;
+    background: #f0f6ff; min-height: 340px;
+  }
+  #previewBg { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 0; }
+
+  .particles-back, .particles-front {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  .particles-back  { z-index: 1; }
+  .particles-front { z-index: 4; }
+
+  #previewCanvas {
+    position: relative; z-index: 2; display: block; width: 100%; height: auto;
+    max-height: 62vh; object-fit: contain; touch-action: none;
+    border-radius: 12px; background: transparent;
+    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><text y="30" font-size="30">🖌️</text></svg>') 4 30, crosshair;
+  }
+  @media (pointer: coarse) { #previewCanvas { cursor: default; } }
+
+  .pf { position: absolute; top: -40px; animation: fall linear infinite; will-change: transform; }
+  @keyframes fall {
+    0%   { transform: translateY(-10vh) rotate(0deg); opacity: .9; }
+    100% { transform: translateY(110vh) rotate(360deg); opacity: .5; }
+  }
+
+  .task-line {
+    display: flex; align-items: center; gap: 8px; background: #f7fafc;
+    border-radius: 10px; padding: 6px 10px; margin-bottom: 6px; font-size: .85rem;
+  }
+  .task-line span.idx { font-weight: 700; color: #3182ce; }
+  .task-line button { padding: 3px 8px; font-size: .75rem; margin: 0; }
+  .hint { font-size: .78rem; color: #889; margin-bottom: 8px; line-height: 1.4; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .pill {
+    padding: 6px 12px; border-radius: 20px; background: #edf2f7; border: 1.5px solid #d5dee9;
+    cursor: pointer; font-size: .8rem; font-weight: 500; transition: .15s;
+  }
+  .pill.active { background: #3182ce; color: #fff; border-color: #3182ce; }
+  .color-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: middle; border: 1px solid #aaa; }
+
+  /* ===== PALETTE ===== */
+  .paint-palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    gap: 18px 10px; margin-bottom: 10px;
+  }
+  .paint-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .paint {
+    aspect-ratio: 1 / 1; width: 100%; border-radius: 50%; position: relative; cursor: pointer;
+    border: 3px solid #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,.15), inset 0 -6px 10px rgba(0,0,0,.12);
+    transition: transform .12s, box-shadow .12s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .paint:hover { transform: scale(1.08); }
+  .paint.active {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 3px #222, 0 6px 14px rgba(0,0,0,.25);
+    z-index: 2;
+  }
+  .paint .brush-mark {
+    position: absolute; inset: 18%; border-radius: 50%;
+    background: rgba(255,255,255,.25);
+    box-shadow: inset 6px 8px 12px rgba(255,255,255,.4), inset -4px -6px 10px rgba(0,0,0,.15);
+    pointer-events: none;
+  }
+  .paint .pname {
+    margin-top: 6px; font-size: .66rem; color: #223; white-space: nowrap; font-weight: 700;
+    background: rgba(255,255,255,.9); padding: 1px 6px; border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12); text-align: center; line-height: 1.1;
+  }
+  .paint.selected::after {
+    content: '🖌️'; position: absolute; right: -6px; top: -6px; font-size: 16px;
+  }
+
+  .mode-toggle { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode-toggle .pill { flex: 1; text-align: center; }
+
+  .switch-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: .85rem; color: #445; }
+  .switch-row input { width: auto; margin: 0; }
+
+  .status { margin-top: 10px; font-size: .8rem; color: #667; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ================= LEFT ================= -->
+  <div class="panel">
+    <h2>🧩 Конструктор раскрасок</h2>
+
+    <h3>1. Раскраска (ч/б картинка)</h3>
+    <input type="file" id="fileColor" accept="image/*">
+    <div class="hint">Толстые чёрные линии, белая заливка — иначе заливка «утечёт».</div>
+
+    <h3>2. Фон</h3>
+    <label>Свой фон (картинка)</label>
+    <input type="file" id="fileBg" accept="image/*">
+    <div class="hint">Можно загрузить зимний лес и сверху включить анимацию снега.</div>
+
+    <h3>3. Анимация на фоне</h3>
+    <div class="pills" id="bgPills"></div>
+
+    <h3>4. Палитра (нажмите на краску)</h3>
+    <div class="paint-palette" id="paintPalette"></div>
+
+    <h3>5. Задания</h3>
+    <div class="mode-toggle" id="modeToggle">
+      <span class="pill active" data-mode="simple">🔹 Простые фразы</span>
+      <span class="pill" data-mode="text">📖 Целый текст</span>
+    </div>
+
+    <!-- simple form -->
+    <div id="simpleForm">
+      <label>Цвет</label>
+      <select id="taskColorSelect"></select>
+      <label>Предмет (по-английски)</label>
+      <input type="text" id="taskItemInput" placeholder="hat, scarf, tree...">
+      <button class="btn-primary" id="addTaskBtn">➕ Добавить задачу</button>
+      <div id="taskList" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- text form -->
+    <div id="textForm" class="hidden">
+      <label>Текст для аудирования (по-английски)</label>
+      <textarea id="sentences" placeholder="The snowman is wearing a red hat and a green scarf. It has got two blue mittens."></textarea>
+      <div class="switch-row">
+        <input type="checkbox" id="showTextOnScreen" checked>
+        <label for="showTextOnScreen" style="margin:0;font-weight:600;">Показывать текст на экране (иначе — только на слух)</label>
+      </div>
+    </div>
+
+    <h3>6. Скорость озвучки</h3>
+    <div class="pills" id="voicePills"></div>
+
+    <h3>7. Экспорт</h3>
+    <button class="btn-green" id="exportHtml">💾 Скачать HTML</button>
+    <button class="btn-purple" id="exportPdf">📄 Скачать PDF</button>
+    <button class="btn-gray" id="resetAll">🔄 Сброс</button>
+  </div>
+
+  <!-- ================= RIGHT ================= -->
+  <div class="preview-wrap">
+    <h2 style="font-size:1rem; margin-bottom:10px; color:#223;">👀 Предпросмотр</h2>
+    <div id="previewStage">
+      <div id="previewBg"></div>
+      <div class="particles-back"  id="particlesBack"></div>
+      <canvas id="previewCanvas" width="600" height="400"></canvas>
+      <div class="particles-front" id="particlesFront"></div>
+    </div>
+    <div class="status" id="statusText">Загрузите раскраску, чтобы начать</div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  // ================= CONFIG =================
+  const PALETTE = [
+    { name:'Red',        hex:'#e53e3e' }, { name:'Dark Red',   hex:'#9b2c2c' },
+    { name:'Orange',     hex:'#ed8936' }, { name:'Gold',       hex:'#d69e2e' },
+    { name:'Yellow',     hex:'#ecc94b' }, { name:'Lime',       hex:'#9ae600' },
+    { name:'Green',      hex:'#38a169' }, { name:'Dark Green', hex:'#276749' },
+    { name:'Teal',       hex:'#319795' }, { name:'Cyan',       hex:'#00b5d8' },
+    { name:'Blue',       hex:'#3182ce' }, { name:'Navy',       hex:'#2a4365' },
+    { name:'Purple',     hex:'#805ad5' }, { name:'Lavender',   hex:'#b794f4' },
+    { name:'Pink',       hex:'#ed64a6' }, { name:'Magenta',    hex:'#d53f8c' },
+    { name:'Brown',      hex:'#9c6b3e' }, { name:'Tan',        hex:'#d4a373' },
+    { name:'Beige',      hex:'#f5e6d3' }, { name:'Gray',       hex:'#a0aec0' },
+    { name:'Dark Gray',  hex:'#4a5568' }, { name:'Black',      hex:'#1a202c' },
+    { name:'White',      hex:'#f7fafc' }
+  ];
+
+  const ANIM_PRESETS = [
+    { id:'none',   name:'Без анимации', emojis:[] },
+    { id:'snow',   name:'❄️ Снег',       emojis:['❄️'] },
+    { id:'paws',   name:'🐾 Лапки',      emojis:['🐾'] },
+    { id:'leaves', name:'🍂 Листья',     emojis:['🍂'] },
+    { id:'stars',  name:'⭐ Звёзды',     emojis:['⭐'] },
+    { id:'hearts', name:'💖 Сердечки',   emojis:['💖'] },
+    { id:'rain',   name:'💧 Дождь',      emojis:['💧'] }
+  ];
+
+  const VOICE_RATES = [
+    { id:0.7, name:'Медленно' },
+    { id:0.9, name:'Обычно' },
+    { id:1.1, name:'Быстро' }
+  ];
+
+  // ================= STATE =================
+  const state = {
+    colorImage: null,
+    bgImage: null,
+    animPreset: 'snow',
+    tasks: [],
+    sentences: '',
+    showTextOnScreen: false,
+    rate: 0.9,
+    selectedColor: PALETTE[0],
+    mode: 'simple'
+  };
+
+  // ================= DOM =================
+  const fileColor = document.getElementById('fileColor');
+  const fileBg = document.getElementById('fileBg');
+  const canvas = document.getElementById('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  const previewBg = document.getElementById('previewBg');
+  const pBack  = document.getElementById('particlesBack');
+  const pFront = document.getElementById('particlesFront');
+  const bgPills = document.getElementById('bgPills');
+  const paintPalette = document.getElementById('paintPalette');
+  const voicePills = document.getElementById('voicePills');
+  const modeToggle = document.getElementById('modeToggle');
+  const simpleForm = document.getElementById('simpleForm');
+  const textForm = document.getElementById('textForm');
+  const taskColorSelect = document.getElementById('taskColorSelect');
+  const taskItemInput = document.getElementById('taskItemInput');
+  const taskList = document.getElementById('taskList');
+  const sentencesEl = document.getElementById('sentences');
+  const showTextChk = document.getElementById('showTextOnScreen');
+  const statusText = document.getElementById('statusText');
+
+  showTextChk.checked = state.showTextOnScreen;
+
+  let img = new Image();
+  let imageDataCache = null;
+  let dOffX = 0, dOffY = 0, dW = 0, dH = 0;
+
+  // ================= AUDIO =================
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function playDip() {
+    try {
+      const ac = ensureAudio();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(420, ac.currentTime);
+      o.frequency.exponentialRampToValueAtTime(220, ac.currentTime + 0.12);
+      g.gain.setValueAtTime(0.14, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.15);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.16);
+    } catch(e) {}
+  }
+  function playPaint() {
+    try {
+      const ac = ensureAudio();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(700, ac.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1100, ac.currentTime + 0.09);
+      g.gain.setValueAtTime(0.09, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.12);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.13);
+    } catch(e) {}
+  }
+
+  // ================= PALETTE =================
+  PALETTE.forEach((c, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'paint-wrap';
+    const p = document.createElement('div');
+    p.className = 'paint' + (i === 0 ? ' active selected' : '');
+    p.style.background = `radial-gradient(circle at 35% 30%, ${lighten(c.hex, 22)}, ${c.hex} 70%)`;
+    if (c.name === 'White') p.style.border = '3px solid #cbd5e0';
+    p.innerHTML = `<div class="brush-mark"></div>`;
+    p.title = c.name;
+    p.onclick = () => {
+      playDip();
+      document.querySelectorAll('.paint').forEach(x => x.classList.remove('active','selected'));
+      p.classList.add('active','selected');
+      state.selectedColor = c;
+      taskColorSelect.value = c.name;
+      statusText.textContent = `Кисточка окунута в ${c.name}`;
+    };
+    const label = document.createElement('div');
+    label.className = 'pname';
+    label.textContent = c.name;
+    wrap.appendChild(p);
+    wrap.appendChild(label);
+    paintPalette.appendChild(wrap);
+  });
+
+  PALETTE.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.name; o.textContent = c.name; o.style.color = c.hex;
+    taskColorSelect.appendChild(o);
+  });
+  taskColorSelect.value = PALETTE[0].name;
+
+  function lighten(hex, pct) {
+    const f = hexToRgb(hex);
+    const l = (ch) => Math.min(255, Math.round(ch + (255 - ch) * pct / 100));
+    return `rgb(${l(f.r)},${l(f.g)},${l(f.b)})`;
+  }
+
+  // ================= BG PILLS =================
+  ANIM_PRESETS.forEach(b => {
+    const p = document.createElement('span');
+    p.className = 'pill' + (b.id === state.animPreset ? ' active' : '');
+    p.textContent = b.name;
+    p.onclick = () => {
+      document.querySelectorAll('#bgPills .pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      state.animPreset = b.id;
+      renderBg();
+    };
+    bgPills.appendChild(p);
+  });
+
+  // ================= MODE TOGGLE =================
+  modeToggle.querySelectorAll('.pill').forEach(p => {
+    p.onclick = () => {
+      modeToggle.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      state.mode = p.dataset.mode;
+      simpleForm.classList.toggle('hidden', state.mode !== 'simple');
+      textForm.classList.toggle('hidden', state.mode !== 'text');
+      statusText.textContent = state.mode === 'simple'
+        ? 'Режим: простые фразы по заданиям'
+        : 'Режим: целый текст для аудирования';
+    };
+  });
+
+  // ================= VOICE RATE =================
+  VOICE_RATES.forEach(v => {
+    const p = document.createElement('span');
+    p.className = 'pill' + (v.id === state.rate ? ' active' : '');
+    p.textContent = v.name;
+    p.onclick = () => {
+      document.querySelectorAll('#voicePills .pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      state.rate = v.id;
+    };
+    voicePills.appendChild(p);
+  });
+
+  // ================= FILE LOADERS =================
+  fileColor.onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { state.colorImage = ev.target.result; loadColorImage(); };
+    r.readAsDataURL(f);
+  };
+  fileBg.onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      state.bgImage = ev.target.result;
+      renderBg();
+    };
+    r.readAsDataURL(f);
+  };
+
+  // ================= COLORING IMAGE =================
+  function loadColorImage() {
+    if (!state.colorImage) return;
+    img = new Image();
+    img.onload = () => {
+      imageDataCache = null;
+      drawProportional();
+      statusText.textContent = '✅ Раскраска загружена. Макайте кисточку и раскрашивайте!';
+    };
+    img.src = state.colorImage;
+  }
+  function drawProportional() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!img.complete || !img.naturalWidth) return;
+    const cw = canvas.width, ch = canvas.height;
+    const ir = img.naturalWidth / img.naturalHeight, cr = cw / ch;
+    if (ir > cr) { dW = cw; dH = cw / ir; } else { dH = ch; dW = ch * ir; }
+    dOffX = (cw - dW) / 2; dOffY = (ch - dH) / 2;
+    ctx.drawImage(img, dOffX, dOffY, dW, dH);
+    imageDataCache = ctx.getImageData(0, 0, cw, ch);
+  }
+
+  // ================= BACKGROUND + ANIMATION =================
+  function renderBg() {
+    if (state.bgImage) {
+      previewBg.style.background = `url(${state.bgImage}) center/cover no-repeat`;
+    } else {
+      const preset = ANIM_PRESETS.find(b => b.id === state.animPreset);
+      previewBg.style.backgroundImage = '';
+      previewBg.style.background = (preset && preset.id !== 'none')
+        ? 'linear-gradient(180deg,#dbeafe,#eff6ff)' : '#f0f6ff';
+    }
+    pBack.innerHTML = ''; pFront.innerHTML = '';
+    const preset = ANIM_PRESETS.find(b => b.id === state.animPreset);
+    if (preset && preset.emojis.length) spawnParticles(preset.emojis);
+  }
+
+  function spawnParticles(emojis) {
+    const N = 40;
+    for (let i = 0; i < N; i++) {
+      const layer = Math.random() < 0.35 ? pBack : pFront;
+      const s = document.createElement('span');
+      s.className = 'pf';
+      s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      s.style.left = Math.random() * 100 + '%';
+      s.style.top = (-80 + Math.random() * 160) + '%';
+      s.style.fontSize = (14 + Math.random() * 18) + 'px';
+      s.style.animationDuration = (10 + Math.random() * 14) + 's';
+      s.style.animationDelay = (-Math.random() * 20) + 's';
+      s.style.opacity = 0.55 + Math.random() * 0.4;
+      layer.appendChild(s);
+    }
+  }
+
+  // ================= FLOOD FILL =================
+  function hexToRgb(hex) {
+    let c = hex.substring(1);
+    if (c.length === 3) c = c[0]+c[0]+c[1]+c[1]+c[2]+c[2];
+    return { r: parseInt(c.substr(0,2),16), g: parseInt(c.substr(2,2),16), b: parseInt(c.substr(4,2),16) };
+  }
+  function floodFill(cx, cy, fillHex) {
+    if (!imageDataCache) return false;
+    const w = canvas.width, h = canvas.height;
+    if (cx < dOffX || cx > dOffX + dW || cy < dOffY || cy > dOffY + dH) return false;
+    const id = ctx.getImageData(0, 0, w, h), d = id.data;
+    const st = (Math.round(cy) * w + Math.round(cx)) * 4;
+    const tR = d[st], tG = d[st+1], tB = d[st+2], tA = d[st+3];
+    if (tR < 30 && tG < 30 && tB < 30 && tA > 128) return false;
+    const f = hexToRgb(fillHex);
+    if (Math.abs(f.r-tR)<10 && Math.abs(f.g-tG)<10 && Math.abs(f.b-tB)<10) return false;
+    const stack = [[Math.round(cx), Math.round(cy)]], vis = new Uint8Array(w*h);
+    let cnt = 0;
+    while (stack.length) {
+      const [x, y] = stack.pop(), p = y*w + x;
+      if (vis[p]) continue; vis[p] = 1;
+      const i = p*4, r = d[i], g = d[i+1], b = d[i+2], a = d[i+3];
+      if (!(Math.abs(r-tR)<15 && Math.abs(g-tG)<15 && Math.abs(b-tB)<15 && a>100)) continue;
+      if (r < 30 && g < 30 && b < 30) continue;
+      d[i] = f.r; d[i+1] = f.g; d[i+2] = f.b; d[i+3] = 255; cnt++;
+      stack.push([x-1,y],[x+1,y],[x,y-1],[x,y+1]);
+    }
+    if (!cnt) return false;
+    ctx.putImageData(id, 0, 0);
+    return true;
+  }
+
+  canvas.addEventListener('click', e => {
+    if (!imageDataCache) return;
+    const r = canvas.getBoundingClientRect();
+    const sx = canvas.width / r.width, sy = canvas.height / r.height;
+    const ok = floodFill((e.clientX - r.left)*sx, (e.clientY - r.top)*sy, state.selectedColor.hex);
+    if (ok) playPaint();
+  });
+
+  // ================= TASKS =================
+  document.getElementById('addTaskBtn').onclick = () => {
+    const colorName = taskColorSelect.value;
+    const item = taskItemInput.value.trim();
+    if (!item) { alert('Введите предмет на английском'); return; }
+    const color = PALETTE.find(c => c.name === colorName) || PALETTE[0];
+    state.tasks.push({ item, colorName: color.name, hex: color.hex });
+    taskItemInput.value = '';
+    renderTasks();
+  };
+  function renderTasks() {
+    taskList.innerHTML = '';
+    state.tasks.forEach((t, i) => {
+      const div = document.createElement('div');
+      div.className = 'task-line';
+      div.innerHTML = `<span class="idx">${i+1}.</span>
+        ${t.colorName} <b>${t.item}</b>
+        <span style="margin-left:auto"><span class="color-dot" style="background:${t.hex}"></span></span>`;
+      const del = document.createElement('button');
+      del.className = 'btn-red'; del.textContent = '✕';
+      del.onclick = () => { state.tasks.splice(i,1); renderTasks(); };
+      div.appendChild(del);
+      taskList.appendChild(div);
+    });
+  }
+
+  sentencesEl.oninput = () => { state.sentences = sentencesEl.value; };
+  showTextChk.onchange = () => { state.showTextOnScreen = showTextChk.checked; };
+
+  // ================= SPEAK =================
+  function speak(text, rate) {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = rate || state.rate; u.pitch = 1.1;
+    const vs = window.speechSynthesis.getVoices();
+    const fv = vs.find(v => /female|samantha|zira/i.test(v.name));
+    if (fv) u.voice = fv;
+    window.speechSynthesis.speak(u);
+  }
+
+  // ================= INIT =================
+  renderBg();
+  renderTasks();
+  simpleForm.classList.remove('hidden');
+  textForm.classList.add('hidden');
+
+  // ================= EXPORT HTML =================
+  document.getElementById('exportHtml').onclick = () => {
+    if (!state.colorImage) { alert('Сначала загрузите раскраску!'); return; }
+    downloadBlob(buildStandaloneHtml(), 'coloring-worksheet.html', 'text/html');
+  };
+
+  function buildStandaloneHtml() {
+    const data = {
+      colorImage: state.colorImage,
+      bgImage: state.bgImage,
+      animPreset: state.animPreset,
+      tasks: state.tasks,
+      sentences: state.sentences,
+      showTextOnScreen: state.showTextOnScreen,
+      rate: state.rate,
+      mode: state.mode
+    };
+    const json = JSON.stringify(data);
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎨 Coloring Worksheet</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:linear-gradient(145deg,#f9e9d2,#fce4c4);font-family:'Segoe UI',Roboto,sans-serif;display:flex;justify-content:center;align-items:center;padding:16px}
+  .app{max-width:820px;width:100%;background:rgba(255,255,255,.9);border-radius:56px 56px 40px 40px;padding:24px 22px 28px;box-shadow:0 20px 40px rgba(0,0,0,.2);position:relative}
+  .task-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 6px;margin-bottom:16px;background:#fff;padding:12px 18px;border-radius:60px}
+  .task-prompt{font-size:1.05rem;font-weight:600;color:#3d2c1b;background:#fff1e0;padding:4px 18px;border-radius:40px;flex:1 1 auto;min-width:160px}
+  .btn{background:#fcf8f2;border:1px solid #e7d6c4;padding:6px 14px;border-radius:40px;font-weight:600;font-size:.85rem;cursor:pointer;margin:2px}
+  .btn:active{transform:scale(.94)}
+  .btn-speak{background:#ffdebc;border-color:#dbb48b}
+  .btn-next{background:#c3d7c0;border-color:#8fb08a}
+  .btn-reset{background:#f7d7d7;border-color:#dbb0b0}
+  .stage{position:relative;background:#faf3ea;border-radius:40px;box-shadow:inset 0 0 0 2px #e7d9ca,0 12px 24px rgba(0,0,0,.1);margin-bottom:16px;overflow:hidden;min-height:300px;display:flex;align-items:center;justify-content:center}
+  #bgLayer{position:absolute;inset:0;background-size:cover;background-position:center;z-index:0}
+  .p-back,.p-front{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .p-back{z-index:1}.p-front{z-index:4}
+  .pf{position:absolute;top:-40px;animation:fall linear infinite}
+  @keyframes fall{0%{transform:translateY(-10vh) rotate(0);opacity:.9}100%{transform:translateY(110vh) rotate(360deg);opacity:.5}}
+  #canvas{position:relative;z-index:2;display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;touch-action:none;border-radius:12px;
+    cursor:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><text y="30" font-size="30">🖌️</text></svg>') 4 30, crosshair}
+  @media(pointer:coarse){#canvas{cursor:default}}
+  .palette-section{background:#fff;padding:14px 18px;border-radius:40px;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .swatch{width:34px;height:34px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  .swatch.active{box-shadow:0 0 0 3px #222;transform:scale(1.1)}
+  .progress{font-weight:500;color:#4b3b2b;background:#f5ede4;padding:6px 18px;border-radius:60px;display:inline-block;font-size:.9rem}
+  .final-message{background:#fef8e7;border-radius:40px;padding:16px 22px;margin-top:18px;border:2px dashed #b6967a;text-align:center;display:none}
+  .final-message h3{font-size:1.5rem;color:#1a3320}
+  .final-message p{font-size:1rem;background:#f5efe7;padding:12px;border-radius:60px;margin:12px 0 8px}
+  .btn-speak-final{background:#d6e2c9;border:1px solid #9bb18a}
+  /* NEW: Скрываем подсказку задания в готовом файле */
+  .task-prompt { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="task-header">
+    <div class="task-prompt"><span>📋</span> <span id="taskText"></span></div>
+    <div>
+      <button class="btn btn-speak" id="speakBtn">🔊 Speak</button>
+      <button class="btn btn-next" id="nextBtn">⏩ Next</button>
+      <button class="btn btn-reset" id="resetBtn">🔄 Reset</button>
+      <button class="btn" id="saveBtn">💾 Save PNG</button>
+    </div>
+  </div>
+  <div class="stage">
+    <div id="bgLayer"></div>
+    <div class="p-back" id="pBack"></div>
+    <canvas id="canvas" width="600" height="400"></canvas>
+    <div class="p-front" id="pFront"></div>
+  </div>
+  <div class="palette-section" id="palette"></div>
+  <div class="progress" id="progress"></div>
+  <div class="final-message" id="finalMsg">
+    <h3>🎉 Now describe the picture!</h3>
+    <p id="finalText"></p>
+    <button class="btn btn-speak-final" id="speakFinal">🔊 Listen</button>
+  </div>
+</div>
+<script>
+(function(){
+  var DATA = ${json};
+  var PALETTE = ${JSON.stringify(PALETTE)};
+  var ANIM_PRESETS = ${JSON.stringify(ANIM_PRESETS)};
+
+  var canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+  var bgLayer=document.getElementById('bgLayer'),pBack=document.getElementById('pBack'),pFront=document.getElementById('pFront');
+  var taskText=document.getElementById('taskText'),progress=document.getElementById('progress');
+  var palette=document.getElementById('palette'),finalMsg=document.getElementById('finalMsg'),finalText=document.getElementById('finalText');
+  var current=0,sel=PALETTE[0],img=new Image(),cache=null,history=[];
+  var dOffX=0,dOffY=0,dW=0,dH=0;
+  var audioCtx=null;
+  function ensureAudio(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+  function playDip(){try{var ac=ensureAudio(),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(420,ac.currentTime);o.frequency.exponentialRampToValueAtTime(220,ac.currentTime+.12);g.gain.setValueAtTime(.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.16)}catch(e){}}
+  function playPaint(){try{var ac=ensureAudio(),o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(700,ac.currentTime);o.frequency.exponentialRampToValueAtTime(1100,ac.currentTime+.09);g.gain.setValueAtTime(.09,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.12);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.13)}catch(e){}}
+  function hexToRgb(h){h=h.substring(1);if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return{r:parseInt(h.substr(0,2),16),g:parseInt(h.substr(2,2),16),b:parseInt(h.substr(4,2),16)}}
+  function speak(t){if(!window.speechSynthesis)return;var u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=DATA.rate||0.9;u.pitch=1.1;var vs=speechSynthesis.getVoices();var fv=vs.find(function(v){return /female|samantha|zira/i.test(v.name)});if(fv)u.voice=fv;speechSynthesis.speak(u)}
+
+  function renderBg(){
+    if(DATA.bgImage){bgLayer.style.background='url('+DATA.bgImage+') center/cover no-repeat'}
+    else{var p=ANIM_PRESETS.find(function(b){return b.id===DATA.animPreset});bgLayer.style.background=p&&p.id!=='none'?'linear-gradient(180deg,#dbeafe,#eff6ff)':'#f0f6ff'}
+    pBack.innerHTML='';pFront.innerHTML='';
+    var preset=ANIM_PRESETS.find(function(b){return b.id===DATA.animPreset});
+    if(preset&&preset.emojis.length){
+      for(var i=0;i<40;i++){
+        var layer=Math.random()<0.35?pBack:pFront;
+        var s=document.createElement('span');s.className='pf';s.textContent=preset.emojis[Math.floor(Math.random()*preset.emojis.length)];
+        s.style.left=Math.random()*100+'%';
+        s.style.top=(-80+Math.random()*160)+'%';
+        s.style.fontSize=(14+Math.random()*18)+'px';
+        s.style.animationDuration=(10+Math.random()*14)+'s';
+        s.style.animationDelay=(-Math.random()*20)+'s';
+        s.style.opacity=0.55+Math.random()*0.4;
+        layer.appendChild(s);
+      }
+    }
+  }
+  renderBg();
+
+  PALETTE.forEach(function(c,i){
+    var d=document.createElement('div');d.className='swatch'+(i===0?' active':'');
+    d.style.background=c.hex;if(c.name==='White')d.style.border='3px solid #cbd5e0';
+    d.title=c.name;
+    d.onclick=function(){playDip();document.querySelectorAll('.swatch').forEach(function(x){x.classList.remove('active')});d.classList.add('active');sel=c};
+    palette.appendChild(d);
+  });
+
+  img.onload=function(){
+    var cw=canvas.width,ch=canvas.height;ctx.clearRect(0,0,cw,ch);
+    var ir=img.naturalWidth/img.naturalHeight,cr=cw/ch;
+    if(ir>cr){dW=cw;dH=cw/ir}else{dH=ch;dW=ch*ir}
+    dOffX=(cw-dW)/2;dOffY=(ch-dH)/2;
+    ctx.drawImage(img,dOffX,dOffY,dW,dH);
+    cache=ctx.getImageData(0,0,cw,ch);
+    push();updateUI();setTimeout(function(){speakCurrent()},300)
+  };
+  img.src=DATA.colorImage;
+
+  function push(){history.push(ctx.getImageData(0,0,canvas.width,canvas.height));if(history.length>30)history.shift()}
+
+  function speakCurrent(){
+    if(DATA.mode==='text'){
+      if(DATA.sentences){
+        speak(DATA.sentences);
+      }
+      return;
+    }
+    if(current<DATA.tasks.length){
+      var t=DATA.tasks[current];
+      var phrase='Colour the '+t.item+' '+t.colorName.toLowerCase();
+      speak(phrase);
+    } else {
+      speak('All tasks done!');
+    }
+  }
+
+  function updateUI(){
+    if(current>=DATA.tasks.length){
+      taskText.textContent='🎉 All tasks done!';
+      progress.textContent='✅ Done!';
+      finalMsg.style.display='block';
+      var d=DATA.tasks.map(function(t){return t.colorName.toLowerCase()+' '+t.item}).join(', ');
+      finalText.textContent=d?'The picture shows '+d+'.':'';
+      return;
+    }
+    taskText.textContent=DATA.tasks[current].colorName+' '+DATA.tasks[current].item;
+    progress.textContent='Task '+(current+1)+' of '+DATA.tasks.length;
+    finalMsg.style.display='none';
+  }
+
+  function floodFill(cx,cy,hex){
+    if(!cache)return false;var w=canvas.width,h=canvas.height;
+    if(cx<dOffX||cx>dOffX+dW||cy<dOffY||cy>dOffY+dH)return false;
+    var id=ctx.getImageData(0,0,w,h),d=id.data,st=(Math.round(cy)*w+Math.round(cx))*4;
+    var tR=d[st],tG=d[st+1],tB=d[st+2],tA=d[st+3];
+    if(tR<30&&tG<30&&tB<30&&tA>128)return false;
+    var f=hexToRgb(hex);if(Math.abs(f.r-tR)<10&&Math.abs(f.g-tG)<10&&Math.abs(f.b-tB)<10)return false;
+    var stack=[[Math.round(cx),Math.round(cy)]],vis=new Uint8Array(w*h),cnt=0;
+    while(stack.length){var pt=stack.pop(),x=pt[0],y=pt[1],p=y*w+x;if(vis[p])continue;vis[p]=1;var i=p*4,r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];if(!(Math.abs(r-tR)<15&&Math.abs(g-tG)<15&&Math.abs(b-tB)<15&&a>100))continue;if(r<30&&g<30&&b<30)continue;d[i]=f.r;d[i+1]=f.g;d[i+2]=f.b;d[i+3]=255;cnt++;stack.push([x-1,y],[x+1,y],[x,y-1],[x,y+1])}
+    if(!cnt)return false;ctx.putImageData(id,0,0);push();return true
+  }
+  canvas.addEventListener('click',function(e){var r=canvas.getBoundingClientRect(),sx=canvas.width/r.width,sy=canvas.height/r.height;if(floodFill((e.clientX-r.left)*sx,(e.clientY-r.top)*sy,sel.hex))playPaint()});
+
+  document.getElementById('speakBtn').onclick=speakCurrent;
+  document.getElementById('nextBtn').onclick=function(){
+    if(DATA.mode==='text'){speakCurrent();return}
+    if(current<DATA.tasks.length){current++;updateUI();speakCurrent()}
+    else speak('All tasks done!')
+  };
+  document.getElementById('resetBtn').onclick=function(){if(cache){ctx.putImageData(cache,0,0);history=[];push();current=0;updateUI();speak('Reset complete')}};
+  document.getElementById('saveBtn').onclick=function(){var a=document.createElement('a');a.download='coloring.png';a.href=canvas.toDataURL('image/png');a.click()};
+  document.getElementById('speakFinal').onclick=function(){speak(finalText.textContent)};
+  if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices()}};
+})();
+<\/script>
+</body>
+</html>`;
+  }
+
+  // ================= EXPORT PDF =================
+  document.getElementById('exportPdf').onclick = () => {
+    if (!state.colorImage) { alert('Сначала загрузите раскраску!'); return; }
+    const tasksHtml = state.tasks.map((t,i) =>
+      `<li>${i+1}. ${t.colorName} <b>${t.item}</b></li>`
+    ).join('');
+    const sentencesHtml = state.sentences
+      ? state.sentences.split('\n').filter(Boolean).map(s => `<li>${s}</li>`).join('')
+      : '<li>—</li>';
+    let contentHtml = '';
+    if (state.mode === 'simple') {
+      contentHtml = `<h2>Tasks</h2><ul>${tasksHtml || '<li>—</li>'}</ul>`;
+    } else {
+      contentHtml = state.showTextOnScreen
+        ? `<h2>Listening text</h2><ul>${sentencesHtml}</ul>`
+        : `<h2>Listening text</h2><p><i>Text is for listening only.</i></p>`;
+    }
+
+    const w = window.open('', '_blank');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Worksheet</title>
+    <style>
+      body{font-family:'Segoe UI',Arial,sans-serif;padding:30px;color:#222}
+      h1{font-size:1.4rem;margin-bottom:8px}
+      h2{font-size:1.1rem;margin:18px 0 8px}
+      .pic{width:100%;max-width:600px;display:block;margin:10px auto;border:2px solid #ccc;border-radius:12px}
+      ul{margin-left:20px;line-height:1.8}
+      .colors{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+      .c{width:26px;height:26px;border-radius:50%;border:2px solid #999}
+      @media print{button{display:none}}
+    </style></head><body>
+      <h1>🎨 Coloring Worksheet</h1>
+      <img class="pic" src="${state.colorImage}" alt="coloring">
+      ${contentHtml}
+      <h2>Palette</h2>
+      <div class="colors">${PALETTE.map(c => `<div class="c" style="background:${c.hex}"></div>`).join('')}</div>
+      <script>setTimeout(function(){window.print()},400)<\/script>
+    </body></html>`);
+    w.document.close();
+  };
+
+  // ================= RESET =================
+  document.getElementById('resetAll').onclick = () => {
+    if (!confirm('Сбросить всё?')) return;
+    state.colorImage = null; state.bgImage = null; state.animPreset = 'snow';
+    state.tasks = []; state.sentences = ''; state.showTextOnScreen = false;
+    state.mode = 'simple'; state.rate = 0.9;
+    fileColor.value = ''; fileBg.value = '';
+    taskItemInput.value = ''; sentencesEl.value = '';
+    showTextChk.checked = false;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    imageDataCache = null;
+    renderTasks(); renderBg();
+    document.querySelectorAll('#bgPills .pill').forEach((x,i) => x.classList.toggle('active', i===1));
+    document.querySelectorAll('#voicePills .pill').forEach((x,i) => x.classList.toggle('active', i===1));
+    modeToggle.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.mode==='simple'));
+    simpleForm.classList.remove('hidden'); textForm.classList.add('hidden');
+    statusText.textContent = 'Сброшено. Загрузите новую раскраску.';
+  };
+
+  function downloadBlob(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+})();
+</script>
+</body>
+</html>
